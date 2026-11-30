@@ -1,0 +1,5 @@
+Caso,Laminado,Max |dif| vs eLamX2 [%],Lamina critica propia,Lamina critica eLamX2
+V1,[0/90]s,0.000000,—,—
+V2,[0/±45]s,0.000000,—,—
+V3,[0/±45/90]s,0.000111,4,4
+Caso2,[(±45)_2/0/90]s,0.000086,1,1
