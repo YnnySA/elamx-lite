@@ -13,6 +13,7 @@ from components.formatting import fmt_num
 from components.tables import pf_steps_dataframe
 from core.clt import assemble_ABD, compute_engineering_constants, solve_clt
 from core.failure import run_progressive_failure
+from core.models import safe_parse_float
 from core.presets import get_validation_case
 
 COMPARISON_JSON = (
@@ -21,6 +22,45 @@ COMPARISON_JSON = (
     / "validacion_elamx"
     / "comparacion_elamx.json"
 )
+
+# (clave interna, etiqueta, unidad visible, factor de conversión visible → interna)
+REFERENCE_FIELDS: dict[str, tuple[tuple[str, str, str, float], ...]] = {
+    "V1": (
+        ("eps0_x", "εx⁰", "×10⁻³", 1e-3),
+        ("eps0_y", "εy⁰", "×10⁻³", 1e-3),
+        ("gamma0", "γxy⁰", "×10⁻³", 1e-3),
+        ("kappa_x_m", "κx", "m⁻¹", 1.0),
+        ("kappa_y_m", "κy", "m⁻¹", 1.0),
+        ("kappa_xy_m", "κxy", "m⁻¹", 1.0),
+        ("Ex_mpa", "Ex", "GPa", 1000.0),
+        ("Exf_mpa", "Exf", "GPa", 1000.0),
+        ("Eyf_mpa", "Eyf", "GPa", 1000.0),
+    ),
+    "V2": (
+        ("eps0_x", "εx⁰", "×10⁻³", 1e-3),
+        ("eps0_y", "εy⁰", "×10⁻³", 1e-3),
+        ("gamma0", "γxy⁰", "×10⁻³", 1e-3),
+        ("kappa_x_m", "κx", "m⁻¹", 1.0),
+        ("kappa_y_m", "κy", "m⁻¹", 1.0),
+        ("kappa_xy_m", "κxy", "m⁻¹", 1.0),
+        ("Ex_mpa", "Ex", "GPa", 1000.0),
+        ("Exf_mpa", "Exf", "GPa", 1000.0),
+        ("Eyf_mpa", "Eyf", "GPa", 1000.0),
+    ),
+    "V3": (
+        ("eps0_x", "εx⁰", "×10⁻³", 1e-3),
+        ("eps0_y", "εy⁰", "×10⁻³", 1e-3),
+        ("gamma0", "γxy⁰", "×10⁻³", 1e-3),
+        ("kappa_x_m", "κx", "m⁻¹", 1.0),
+        ("kappa_y_m", "κy", "m⁻¹", 1.0),
+        ("kappa_xy_m", "κxy", "m⁻¹", 1.0),
+        ("Ex_mpa", "Ex", "GPa", 1000.0),
+        ("Exf_mpa", "Exf", "GPa", 1000.0),
+        ("Eyf_mpa", "Eyf", "GPa", 1000.0),
+        ("r_fpf", "R_FPF", "[-]", 1.0),
+        ("r_lpf", "R_LPF", "[-]", 1.0),
+    ),
+}
 
 
 def _relative_error(calculated: float, reference: float) -> float | None:
@@ -40,7 +80,7 @@ def _row(name: str, calculated: float, reference: float, nd: int = 4) -> dict[st
     return {
         "Magnitud": name,
         "Calculado": fmt_num(calculated, nd),
-        "Referencia (Tabla 2 / eLamX²)": fmt_num(reference, nd),
+        "Referencia (eLamX²)": fmt_num(reference, nd),
         "Error [%]": error_text,
         "Estado": status,
     }
@@ -51,14 +91,13 @@ def _case_table(case) -> pd.DataFrame:
     clt = solve_clt(case.laminate, case.load_case.N, case.load_case.M)
     abd = assemble_ABD(case.laminate)
     engineering = compute_engineering_constants(abd)
-    refs = case.reference_values
+    overrides = st.session_state.get("reference_overrides", {}).get(code, {})
+    refs = {**case.reference_values, **overrides}
 
     rows: list[dict[str, str]] = []
-    eps_ref_x = float(refs.get("eps0_x", 0.0))
-    eps_ref_y = float(refs.get("eps0_y", 0.0))
-    rows.append(_row("εx⁰ [×10⁻³]", clt.eps0[0] * 1000.0, eps_ref_x * 1000.0, 6))
-    rows.append(_row("εy⁰ [×10⁻³]", clt.eps0[1] * 1000.0, eps_ref_y * 1000.0, 6))
-    rows.append(_row("γxy⁰ [×10⁻³]", clt.eps0[2] * 1000.0, 0.0, 6))
+    rows.append(_row("εx⁰ [×10⁻³]", clt.eps0[0] * 1000.0, float(refs.get("eps0_x", 0.0)) * 1000.0, 6))
+    rows.append(_row("εy⁰ [×10⁻³]", clt.eps0[1] * 1000.0, float(refs.get("eps0_y", 0.0)) * 1000.0, 6))
+    rows.append(_row("γxy⁰ [×10⁻³]", clt.eps0[2] * 1000.0, float(refs.get("gamma0", 0.0)) * 1000.0, 6))
 
     rows.append(_row("κx [m⁻¹]", clt.kappa_m[0], float(refs.get("kappa_x_m", 0.0)), 4))
     rows.append(_row("κy [m⁻¹]", clt.kappa_m[1], float(refs.get("kappa_y_m", 0.0)), 4))
@@ -69,10 +108,12 @@ def _case_table(case) -> pd.DataFrame:
     rows.append(_row("Exf [GPa]", wp.Exf / 1000.0, float(refs.get("Exf_mpa", 0.0)) / 1000.0, 3))
     rows.append(_row("Eyf [GPa]", wp.Eyf / 1000.0, float(refs.get("Eyf_mpa", 0.0)) / 1000.0, 3))
 
-    if code == "V3" and "r_fpf" in refs:
+    if code == "V3":
         failure = _v3_failure(case)
-        rows.append(_row("R_FPF", failure.r_fpf, float(refs["r_fpf"]), 4))
-        rows.append(_row("R_LPF", failure.r_lpf, float(refs["r_lpf"]), 4))
+        if "r_fpf" in refs:
+            rows.append(_row("R_FPF", failure.r_fpf, float(refs["r_fpf"]), 4))
+        if "r_lpf" in refs:
+            rows.append(_row("R_LPF", failure.r_lpf, float(refs["r_lpf"]), 4))
 
     return pd.DataFrame(rows)
 
@@ -111,6 +152,104 @@ def _elamx_table() -> pd.DataFrame | None:
     return pd.DataFrame(rows)
 
 
+# ---------------------------------------------------------------------------
+# Editor de referencias (solo para la sesión; no toca presets.py ni el JSON)
+# ---------------------------------------------------------------------------
+
+
+def _widget_key(code: str, field: str) -> str:
+    return f"ref_{code}_{field}"
+
+
+def _display_value(value: float, factor: float) -> str:
+    display = float(value) / factor
+    if factor == 1e-3:
+        return fmt_num(display, 9)
+    if factor == 1000.0:
+        return fmt_num(display, 4)
+    return fmt_num(display, 6)
+
+
+def _init_reference_widgets() -> None:
+    st.session_state.setdefault("reference_overrides", {})
+    st.session_state.setdefault("reference_error", "")
+    for code, fields in REFERENCE_FIELDS.items():
+        case = get_validation_case(code)
+        for key, _label, _unit, factor in fields:
+            st.session_state.setdefault(
+                _widget_key(code, key),
+                _display_value(float(case.reference_values.get(key, 0.0)), factor),
+            )
+
+
+def _apply_references() -> None:
+    overrides: dict[str, dict[str, float]] = {}
+    errors: list[str] = []
+    for code, fields in REFERENCE_FIELDS.items():
+        for key, label, _unit, factor in fields:
+            raw = st.session_state.get(_widget_key(code, key), "")
+            try:
+                value = safe_parse_float(str(raw))
+            except ValueError as exc:
+                errors.append(f"{code} {label}: {exc}")
+                continue
+            overrides.setdefault(code, {})[key] = value * factor
+
+    if errors:
+        st.session_state["reference_error"] = " | ".join(errors)
+    else:
+        st.session_state["reference_overrides"] = overrides
+        st.session_state["reference_error"] = ""
+
+
+def _restore_references() -> None:
+    st.session_state["reference_overrides"] = {}
+    st.session_state["reference_error"] = ""
+    for code, fields in REFERENCE_FIELDS.items():
+        case = get_validation_case(code)
+        for key, _label, _unit, factor in fields:
+            st.session_state[_widget_key(code, key)] = _display_value(
+                float(case.reference_values.get(key, 0.0)), factor
+            )
+
+
+def _reference_editor() -> None:
+    with st.expander("Editor de referencias (avanzado)", expanded=False):
+        st.caption(
+            "Pegue aquí los valores que lee en la Tabla 2 o en eLamX² "
+            "(ε en ×10⁻³, κ en m⁻¹, Ex/Exf/Eyf en GPa, R adimensional). "
+            "Se aplican solo a esta sesión: no modifican presets.py, el JSON de eLamX² ni los tests."
+        )
+        columns = st.columns(3)
+        for column, code in zip(columns, ("V1", "V2", "V3")):
+            with column:
+                st.markdown(f"**{code}**")
+                for key, label, unit, _factor in REFERENCE_FIELDS[code]:
+                    st.text_input(f"{label} [{unit}]", key=_widget_key(code, key))
+
+        c1, c2 = st.columns(2)
+        with c1:
+            st.button(
+                "Aplicar referencias",
+                key="btn_apply_references",
+                on_click=_apply_references,
+                width="stretch",
+            )
+        with c2:
+            st.button(
+                "Restaurar referencias originales",
+                key="btn_restore_references",
+                on_click=_restore_references,
+                width="stretch",
+            )
+        if st.session_state.get("reference_error"):
+            st.error(st.session_state["reference_error"])
+        st.caption(
+            "La tabla «Diferencia frente a eLamX²» sigue leyendo comparacion_elamx.json; "
+            "este editor solo cambia las referencias de V1, V2 y V3."
+        )
+
+
 def render(ctx) -> None:
     st.subheader("Validación del módulo directo")
     st.caption(
@@ -119,10 +258,16 @@ def render(ctx) -> None:
         "las componentes nulas deben resultar nulas."
     )
 
+    _init_reference_widgets()
+    _reference_editor()
+
+    tables: list[pd.DataFrame] = []
     for code in ("V1", "V2", "V3"):
         case = get_validation_case(code)
         st.markdown(f"#### {case.name}")
-        st.dataframe(_case_table(case), width="stretch", hide_index=True)
+        table = _case_table(case)
+        tables.append(table)
+        st.dataframe(table, width="stretch", hide_index=True)
 
     st.markdown("#### Secuencia de fallas de V3")
     case_v3 = get_validation_case("V3")
@@ -147,7 +292,16 @@ def render(ctx) -> None:
             "Herramienta_Tarea3/validacion_elamx/comparacion_elamx.json."
         )
 
-    st.info(
-        "Todos los casos de la Tabla 2 coinciden con la referencia dentro del criterio de cierre; "
-        "las diferencias con eLamX² son del orden del redondeo de su salida."
+    all_ok = all(
+        set(table["Estado"]) <= {"≤ 0,01 %", "nula", "—"} for table in tables
     )
+    if all_ok:
+        st.info(
+            "Todos los casos de la Tabla 2 coinciden con la referencia dentro del criterio de cierre; "
+            "las diferencias con eLamX² son del orden del redondeo de su salida."
+        )
+    else:
+        st.warning(
+            "Hay componentes fuera del criterio de 0,01 %. Revise las referencias ingresadas "
+            "o los resultados calculados antes de declarar la validación."
+        )

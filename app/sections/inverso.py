@@ -220,7 +220,7 @@ def _render_optimal(result, ctx) -> None:
     )
 
     if result.governing_requirement is not None:
-        st.markdown("#### Requisito gobernante y márgenes (Pregunta 1)")
+        st.markdown("#### Requisito gobernante y márgenes")
         st.caption(result.governing_requirement.summary_text)
         st.dataframe(_margins_table(result.governing_requirement), width="stretch", hide_index=True)
 
@@ -245,7 +245,7 @@ def _render_optimal(result, ctx) -> None:
     )
 
     if result.s1_s2_s3_comparison:
-        st.markdown("#### Comparación de las secuencias S1, S2 y S3 (Pregunta 3)")
+        st.markdown("#### Comparación de las secuencias S1, S2 y S3")
         st.dataframe(_s1_s2_s3_table(result), width="stretch", hide_index=True)
         st.caption(
             "Las tres secuencias comparten conteos y por tanto [A]; cambian el orden de los bloques, "
@@ -254,7 +254,7 @@ def _render_optimal(result, ctx) -> None:
 
     qi = result.quasi_isotropic_comparison
     if qi is not None:
-        st.markdown("#### Comparación con el laminado cuasi-isótropo (Pregunta 2)")
+        st.markdown("#### Comparación con el laminado cuasi-isótropo")
         st.markdown(
             f"**Cuasi-isótropo:** {qi.qi_notation} · n_QI = {qi.n_qi} · "
             f"h_QI = {fmt_num(qi.h_qi_mm, 3)} mm · R_FPF_QI = {fmt_num(qi.r_fpf_qi, 4)} · "
@@ -295,7 +295,7 @@ def _render_optimal(result, ctx) -> None:
 
     comparison = st.session_state.get("unbal_result")
     if comparison is not None and st.session_state.get("unbal_fingerprint") == compute_case_fingerprint(ctx):
-        st.markdown("#### Balanceado frente a no balanceado (Pregunta 5)")
+        st.markdown("#### Balanceado frente a no balanceado")
         rows = [
             {
                 "Diseño": "Balanceado",

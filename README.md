@@ -31,7 +31,7 @@ La aplicación abre en `http://localhost:8501`. También puede ejecutarse desde 
 4. **Constantes de ingeniería** — propiedades efectivas de membrana y flexión con [ABD]⁻¹, con y sin Poisson.
 5. **Fallo progresivo** — ejecute R_FPF → R_LPF con d = 10⁻³ y revise la secuencia de fallas.
 6. **Diseño inverso** — cargue un caso de la Tabla 4, defina los requisitos y ejecute la búsqueda. Se muestran el laminado óptimo, S1/S2/S3, la comparación cuasi-isótropa, el requisito gobernante, la comparación balanceado/no balanceado y los 10 campos de la Sección 2.4.
-7. **Validación** — contraste automático de V1, V2 y V3 con la Tabla 2 y con la salida de eLamX².
+7. **Validación** — contraste automático de V1, V2 y V3 con la Tabla 2 y con la salida de eLamX². Incluye un **editor de referencias (avanzado)** para pegar valores de eLamX²; se aplican solo a la sesión y no modifican los valores canónicos ni los tests.
 
 La **precarga rápida** del panel lateral carga Materiales A/B/V, Validaciones V1–V3 y Casos 1–11 de la Tabla 4.
 

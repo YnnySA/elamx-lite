@@ -191,6 +191,34 @@ def test_validation_relative_error_formula() -> None:
     assert _relative_error(1.0, 0.0) is None
 
 
+def test_reference_editor_applies_and_restores(app_runner) -> None:
+    """El editor de referencias permite pegar valores de eLamX² y restaurar."""
+    at = app_runner()
+    ex = find_widget(collect_widgets(at, "text_input"), "ref_v1_ex_mpa")
+    ex.input("80").run()
+    find_widget(collect_widgets(at, "button"), "aplicar referencias").click().run()
+
+    frame = next(
+        frame
+        for frame in _dataframes(at)
+        if "Magnitud" in frame.columns and "Estado" in frame.columns
+    )
+    row = frame[frame["Magnitud"] == "Ex [GPa]"].iloc[0]
+    assert row.iloc[2] == "80.000"
+    assert row.iloc[4] == "> 0,01 %"
+    assert at.warning
+
+    find_widget(collect_widgets(at, "button"), "restaurar referencias").click().run()
+    frame = next(
+        frame
+        for frame in _dataframes(at)
+        if "Magnitud" in frame.columns and "Estado" in frame.columns
+    )
+    row = frame[frame["Magnitud"] == "Ex [GPa]"].iloc[0]
+    assert row.iloc[2] == "84.311"
+    assert row.iloc[4] == "≤ 0,01 %"
+
+
 def test_invalid_inputs_show_spanish_feedback(app_runner) -> None:
     at = app_runner()
     preload_case(at, "caso 2", select_tokens=("caso", "tabla 4", "precarga"))

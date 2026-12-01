@@ -161,7 +161,7 @@ def main() -> None:
             "Constantes de ingeniería",
             "Fallo progresivo",
             "Diseño inverso",
-            "Validación (Tabla 2)",
+            "Validación",
         ]
     )
     with tabs[0]:
